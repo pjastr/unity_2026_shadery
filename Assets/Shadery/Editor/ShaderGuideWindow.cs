@@ -165,6 +165,8 @@ namespace Shadery.EditorTools
 
                 using (new EditorGUILayout.HorizontalScope())
                 {
+                    if (l.graph != null)
+                        GUILayout.Label("Wzór w HLSL:", GUILayout.ExpandWidth(false));
                     foreach (var sh in l.shaders)
                     {
                         string err = ShaderTools.FirstError(sh);
@@ -192,6 +194,9 @@ namespace Shadery.EditorTools
                 }
                 if (!sceneOpen)
                     EditorGUILayout.HelpBox("Otwórz scenę tego kroku, aby korzystać z przycisków „Zaznacz” i „Kopia do ćwiczeń”.", MessageType.Info);
+
+                // --- lekcje Shader Graph: graf ucznia i automatyczne sprawdzenie ---
+                ShaderGraphTools.DrawSection(l, sceneOpen);
 
                 // --- opis ---
                 EditorGUILayout.Space(6);

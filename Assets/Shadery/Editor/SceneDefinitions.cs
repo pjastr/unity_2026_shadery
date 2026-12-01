@@ -29,6 +29,13 @@ namespace Shadery.EditorTools
             new SceneDef("15_Glebia_i_obraz_sceny", S15_Glebia),
             new SceneDef("16_Skrypt_steruje_shaderem", S16_Skrypt),
             new SceneDef("17_Shader_Graph_cwiczenie", S17_ShaderGraph),
+            new SceneDef("18_SG_Tekstura_UV_czas", S18_SG_Tekstura),
+            new SceneDef("19_SG_Lit_i_Fresnel", S19_SG_Fresnel),
+            new SceneDef("20_SG_Animacja_wierzcholkow", S20_SG_Fala),
+            new SceneDef("21_SG_Rozpuszczanie", S21_SG_Rozpuszczanie),
+            new SceneDef("22_SG_Przezroczystosc_i_glebia", S22_SG_Pole),
+            new SceneDef("23_SG_Custom_Function_i_Keywords", S23_SG_CustomFunction),
+            new SceneDef("24_SG_Skrypt_steruje_grafem", S24_SG_Skrypt),
         };
 
         static void CreateSharedAssets()
@@ -817,33 +824,205 @@ namespace Shadery.EditorTools
         }
 
         // =====================================================================
-        //  17 – Shader Graph
+        //  17–24 – Shader Graph krok po kroku
+        //  W każdej scenie: obiekt "Twoj_graf_tutaj" (tu trafia graf ucznia – Przewodnik › Przypisz)
+        //  i obiekt-wzór z tym samym efektem napisanym w HLSL.
         // =====================================================================
+
+        const string GraphHint = "<b>Przewodnik</b> (menu Shadery): 1. Utwórz graf  2. Otwórz  3. Przypisz  4. Sprawdź";
+
+        static ShaderLesson BeginGraphLesson(string scene, Vector3 placeholderSpot)
+        {
+            var l = BeginLesson(scene, GraphHint);
+            l.exerciseSpot = placeholderSpot + new Vector3(0f, 0f, -2f);
+            return l;
+        }
+
+        static GameObject GraphPlaceholder(PrimitiveType type, Vector3 pos, Vector3 scale, Quaternion? rot = null, string signText = "Twój graf\n(Shader Graph)")
+        {
+            var go = Prim(type, "Twoj_graf_tutaj", pos, scale, Mat("Lit_szary_twoj_graf", new Color(0.7f, 0.7f, 0.72f), 0.3f), null, rot);
+            Hint(go, "Tu przypisz swój graf", "Przewodnik › „3. Przypisz graf do obiektu” (albo przeciągnij materiał grafu na ten obiekt).");
+            if (signText != null) SignAbove(go, signText);
+            return go;
+        }
+
+        static void GraphTitle(string text, Vector3 pos)
+        {
+            Sign(text, pos, 0.26f, ColTitle);
+        }
+
         static void S17_ShaderGraph()
         {
-            BeginLesson("17_Shader_Graph_cwiczenie", "<b>Spacja</b> – animacja wzoru rozpuszczania");
-            Cam(new Vector3(0f, 2.6f, -7.5f), new Vector3(0f, 0.9f, 0f));
+            BeginGraphLesson("17_Shader_Graph_cwiczenie", new Vector3(-1.7f, 0.8f, 0f));
+            Cam(new Vector3(0f, 2.4f, -6.5f), new Vector3(0f, 0.9f, 0f));
+            var mine = GraphPlaceholder(PrimitiveType.Sphere, new Vector3(-1.7f, 0.8f, 0f), Vector3.one * 1.5f);
+            var mRef = ShaderMat("M17_Wzor_kolor", "01_Kolor", m => { m.SetColor("_BaseColor", new Color(1f, 0.55f, 0.2f)); m.SetFloat("_Intensity", 1.2f); });
+            var reference = Ball("Wzor_HLSL_kolor", new Vector3(1.7f, 0.8f, 0f), 1.5f, mRef);
+            Hint(reference, "Wzór: shader 01 (HLSL)", "Ten sam efekt w kodzie: _BaseColor × _Intensity.", "_BaseColor", "_Intensity");
+            SignAbove(reference, "wzór: krok 1\n(kod HLSL)");
+            GraphTitle("<b>Krok 17</b>: Shader Graph – pierwszy graf", new Vector3(0f, 3f, 2f));
+
+            LessonMaterials(mRef);
+            var d = PlayParams(new[] { R(mine), R(reference) }, "Twój graf: _Jasnosc; wzór HLSL: _Intensity.",
+                P("Twój graf: Jasnosc", "_Jasnosc", 0f, 3f, 0.1f),
+                P("Wzór: Intensity", "_Intensity", 0f, 3f, 0.1f));
+            PlayAnimation(d, "_Jasnosc", 0.2f, 2f, 3f, false);
+        }
+
+        static void S18_SG_Tekstura()
+        {
+            BeginGraphLesson("18_SG_Tekstura_UV_czas", new Vector3(0f, 0.6f, -1.4f));
+            Cam(new Vector3(0f, 3.2f, -6.5f), new Vector3(0f, 0f, 0f));
+            var tex = UvGridTexture();
+            var mine = GraphPlaceholder(PrimitiveType.Quad, new Vector3(0f, 0.02f, -1.4f), new Vector3(8f, 1.4f, 1f), Quaternion.Euler(90f, 0f, 0f), null);
+            Sign("Twój graf – taśma (Shader Graph)", new Vector3(0f, 0.45f, -2.4f), 0.16f);
+            var mRef = ShaderMat("M18_Wzor_tasma", "02_Tekstura_UV", m =>
+            {
+                m.SetTexture("_BaseMap", tex);
+                m.SetTextureScale("_BaseMap", new Vector2(3f, 1f));
+                m.SetVector("_ScrollSpeed", new Vector4(0.5f, 0f, 0f, 0f));
+            });
+            var reference = Prim(PrimitiveType.Quad, "Wzor_HLSL_tasma", new Vector3(0f, 0.02f, 0.6f), new Vector3(8f, 1.4f, 1f), mRef, null, Quaternion.Euler(90f, 0f, 0f));
+            Hint(reference, "Wzór: shader 02 (HLSL)", "TRANSFORM_TEX + _ScrollSpeed × _Time.y.", "_ScrollSpeed", "_BaseMap");
+            Sign("wzór: krok 2 (kod HLSL)", new Vector3(0f, 0.45f, 1.6f), 0.16f);
+            GraphTitle("<b>Krok 18</b>: tekstura, UV i czas w grafie", new Vector3(0f, 2.2f, 3f));
+
+            LessonMaterials(mRef);
+            PlayParams(new[] { R(mine), R(reference) }, "Twój graf: _Predkosc (Vector2) – zmieniaj w Inspektorze materiału.",
+                P("Twój graf: Predkosc x", "_Predkosc.r", -2f, 2f, 0.1f),
+                P("Wzór: ScrollSpeed x", "_ScrollSpeed.r", -2f, 2f, 0.1f));
+        }
+
+        static void S19_SG_Fresnel()
+        {
+            BeginGraphLesson("19_SG_Lit_i_Fresnel", new Vector3(-1.7f, 0.8f, 0f));
+            Cam(new Vector3(0f, 2.4f, -6.5f), new Vector3(0f, 0.9f, 0f));
+            var mine = GraphPlaceholder(PrimitiveType.Sphere, new Vector3(-1.7f, 0.8f, 0f), Vector3.one * 1.5f);
+            var mRef = ShaderMat("M19_Wzor_fresnel", "06_Fresnel_Rim", m => m.SetFloat("_RimPower", 3f));
+            var reference = Ball("Wzor_HLSL_fresnel", new Vector3(1.7f, 0.8f, 0f), 1.5f, mRef);
+            Hint(reference, "Wzór: shader 06 (HLSL)", "Fresnel + własne oświetlenie Blinn-Phong.", "_RimPower", "_RimColor");
+            SignAbove(reference, "wzór: krok 6\n(kod HLSL)");
+            GraphTitle("<b>Krok 19</b>: Lit Shader Graph + Fresnel", new Vector3(0f, 3f, 2f));
+
+            Spin(Sun.gameObject, 25f).spinning = false;
+            LessonMaterials(mRef);
+            PlayParams(new[] { R(mine), R(reference) }, "LPM – obrót słońca.",
+                P("Twój graf: Moc", "_Moc", 0.5f, 8f, 0.25f),
+                P("Wzór: RimPower", "_RimPower", 0.5f, 8f, 0.25f));
+        }
+
+        static void S20_SG_Fala()
+        {
+            BeginGraphLesson("20_SG_Animacja_wierzcholkow", new Vector3(-1.7f, 0.9f, 0f));
+            Cam(new Vector3(0f, 2.6f, -6.5f), new Vector3(0f, 0.9f, 0f));
+            var mine = GraphPlaceholder(PrimitiveType.Sphere, new Vector3(-1.7f, 0.9f, 0f), Vector3.one * 1.4f);
+            var mRef = ShaderMat("M20_Wzor_pulsowanie", "07_Fala_wierzcholki", m =>
+            {
+                m.SetFloat("_Mode", 1f);
+                m.SetFloat("_Amplitude", 0.15f);
+                m.SetFloat("_Frequency", 2f);
+                m.SetFloat("_Speed", 3f);
+                m.SetFloat("_Cull", 2f);
+            });
+            var reference = Ball("Wzor_HLSL_pulsowanie", new Vector3(1.7f, 0.9f, 0f), 1.4f, mRef);
+            Hint(reference, "Wzór: shader 07 (HLSL)", "ShaderyVertexOffset – też w ShadowCaster.", "_Amplitude", "_Frequency", "_Speed");
+            SignAbove(reference, "wzór: krok 7\n(kod HLSL)");
+            GraphTitle("<b>Krok 20</b>: Vertex › Position w grafie", new Vector3(0f, 3.1f, 2f));
+
+            LessonMaterials(mRef);
+            var d = PlayParams(new[] { R(mine), R(reference) }, "Twój graf: _Amplituda; wzór: _Amplitude.",
+                P("Twój graf: Amplituda", "_Amplituda", 0f, 0.5f, 0.02f),
+                P("Wzór: Amplitude", "_Amplitude", 0f, 0.5f, 0.02f));
+            PlayAnimation(d, "_Amplituda", 0f, 0.3f, 4f, false);
+        }
+
+        static void S21_SG_Rozpuszczanie()
+        {
+            BeginGraphLesson("21_SG_Rozpuszczanie", new Vector3(-1.7f, 0.8f, 0f));
+            Cam(new Vector3(0f, 2.4f, -6.5f), new Vector3(0f, 0.9f, 0f));
             var noise = NoiseTexture();
+            var mine = GraphPlaceholder(PrimitiveType.Sphere, new Vector3(-1.7f, 0.8f, 0f), Vector3.one * 1.5f);
+            var mRef = ShaderMat("M21_Wzor_rozpuszczanie", "09_Rozpuszczanie", m => { m.SetTexture("_NoiseMap", noise); m.SetFloat("_Progress", 0.4f); });
+            var reference = Ball("Wzor_HLSL_rozpuszczanie", new Vector3(1.7f, 0.8f, 0f), 1.5f, mRef);
+            Hint(reference, "Wzór: shader 09 (HLSL)", "clip(szum − postęp) + świecąca krawędź.", "_Progress", "_EdgeWidth");
+            SignAbove(reference, "wzór: krok 9\n(kod HLSL)");
+            GraphTitle("<b>Krok 21</b>: Alpha Clipping w grafie", new Vector3(0f, 3f, 2f));
 
-            var placeholder = Ball("Twoj_material_tutaj", new Vector3(-2.6f, 0.9f, 0f), 1.6f, Mat("Lit_szary_cwiczenie", new Color(0.7f, 0.7f, 0.72f)));
-            Hint(placeholder, "Twój materiał z Shader Graph", "Przeciągnij tu materiał utworzony z grafu (instrukcja: Przewodnik, krok 17).");
-            SignAbove(placeholder, "tu Twój materiał\nz Shader Graph");
+            LessonMaterials(mRef);
+            var d = PlayParams(new[] { R(mine), R(reference) }, "Spacja – animacja postępu (Twój graf).",
+                P("Twój graf: Postep", "_Postep", 0f, 1f, 0.02f),
+                P("Wzór: Progress", "_Progress", 0f, 1f, 0.02f));
+            PlayAnimation(d, "_Postep", 0f, 1f, 5f, true);
+        }
 
-            var mDissolve = ShaderMat("M17_Wzor_rozpuszczanie", "09_Rozpuszczanie", m => { m.SetTexture("_NoiseMap", noise); m.SetFloat("_Progress", 0.4f); });
-            var mFresnel = ShaderMat("M17_Wzor_fresnel", "06_Fresnel_Rim");
-            var ref1 = Ball("Wzor_rozpuszczanie_HLSL", new Vector3(0f, 0.9f, 0f), 1.6f, mDissolve);
-            var ref2 = Ball("Wzor_fresnel_HLSL", new Vector3(2.6f, 0.9f, 0f), 1.6f, mFresnel);
-            Hint(ref1, "Wzór: rozpuszczanie (shader 09)", "Ten efekt odtwórz w Shader Graph.", "_Progress", "_EdgeWidth");
-            Hint(ref2, "Wzór: Fresnel (shader 06)", "Węzeł Fresnel Effect robi to samo.", "_RimPower");
-            SignAbove(ref1, "wzór: krok 9\n(kod HLSL)");
-            SignAbove(ref2, "wzór: krok 6\n(kod HLSL)");
-            Sign("<b>Krok 17</b>: Shader Graph – zrób to samo węzłami", new Vector3(0f, 3.1f, 2f), 0.26f, ColTitle);
+        static void S22_SG_Pole()
+        {
+            BeginGraphLesson("22_SG_Przezroczystosc_i_glebia", new Vector3(-2.2f, 0.6f, 0f));
+            Cam(new Vector3(0f, 3f, -7.5f), new Vector3(0f, 0.6f, 0f));
+            var mine = GraphPlaceholder(PrimitiveType.Sphere, new Vector3(-2.2f, 0.6f, 0f), Vector3.one * 2.6f, null, null);
+            mine.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            NoCollider(mine);
+            Sign("Twój graf – pole siłowe", new Vector3(-2.2f, 2.4f, 0f), 0.16f);
+            Box("Szescian_w_polu_A", new Vector3(-3f, 0.45f, 0.3f), Vector3.one * 0.9f, M_Teal, null, Quaternion.Euler(0f, 30f, 0f));
 
-            s_Lesson.exerciseSpot = new Vector3(-2.6f, 0.9f, -2f);
-            LessonMaterials(mDissolve, mFresnel);
-            var d = PlayParams(new[] { R(ref1) }, "Wzór rozpuszczania (shader 09).",
-                P("Postęp", "_Progress", 0f, 1f, 0.02f));
-            PlayAnimation(d, "_Progress", 0f, 1f, 5f, true);
+            var mRef = ShaderMat("M22_Wzor_pole", "15a_Pole_silowe");
+            var reference = Ball("Wzor_HLSL_pole", new Vector3(2.2f, 0.6f, 0f), 2.6f, mRef);
+            reference.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            NoCollider(reference);
+            Box("Szescian_w_polu_B", new Vector3(1.4f, 0.45f, 0.3f), Vector3.one * 0.9f, M_Teal, null, Quaternion.Euler(0f, 30f, 0f));
+            Hint(reference, "Wzór: shader 15a (HLSL)", "_CameraDepthTexture: SampleSceneDepth + LinearEyeDepth.", "_IntersectWidth");
+            Sign("wzór: krok 15a (kod HLSL)", new Vector3(2.2f, 2.4f, 0f), 0.16f);
+            GraphTitle("<b>Krok 22</b>: przezroczystość + Scene Depth", new Vector3(0f, 3.2f, 2.5f));
+
+            LessonMaterials(mRef);
+            PlayParams(new[] { R(mine), R(reference) }, "Przesuń kule w oknie Scene, by przecinały podłogę i sześciany.",
+                P("Twój graf: Szerokosc", "_Szerokosc", 0.01f, 2f, 0.05f),
+                P("Wzór: IntersectWidth", "_IntersectWidth", 0.01f, 2f, 0.05f));
+        }
+
+        static void S23_SG_CustomFunction()
+        {
+            BeginGraphLesson("23_SG_Custom_Function_i_Keywords", new Vector3(-1.6f, 1.3f, 0f));
+            Cam(new Vector3(0f, 1.6f, -6.5f), new Vector3(0f, 1.3f, 0f));
+            var mine = GraphPlaceholder(PrimitiveType.Quad, new Vector3(-1.6f, 1.3f, 0f), new Vector3(2.4f, 2.4f, 1f));
+            var mRef = ShaderMat("M23_Wzor_szum", "11_Wzory_proceduralne", m =>
+            {
+                m.SetFloat("_Pattern", 4f);
+                m.SetFloat("_Scale", 6f);
+                m.SetColor("_ColorA", new Color(0.05f, 0.15f, 0.1f));
+                m.SetColor("_ColorB", new Color(0.6f, 1f, 0.5f));
+            });
+            var reference = Prim(PrimitiveType.Quad, "Wzor_HLSL_szum", new Vector3(1.6f, 1.3f, 0f), new Vector3(2.4f, 2.4f, 1f), mRef);
+            Hint(reference, "Wzór: shader 11 (HLSL)", "ShaderyFbm – ta sama funkcja jest w pliku dla Custom Function.", "_Scale", "_Speed");
+            SignAbove(reference, "wzór: krok 11\n(kod HLSL)");
+            GraphTitle("<b>Krok 23</b>: Custom Function, Keyword, Sub Graph", new Vector3(0f, 3.3f, 1f));
+
+            LessonMaterials(mRef);
+            PlayParams(new[] { R(mine), R(reference) }, "Twój graf: _Skala.",
+                P("Twój graf: Skala", "_Skala", 1f, 20f, 0.5f, "0.0"),
+                P("Wzór: Scale", "_Scale", 1f, 20f, 0.5f, "0.0"));
+        }
+
+        static void S24_SG_Skrypt()
+        {
+            BeginGraphLesson("24_SG_Skrypt_steruje_grafem", new Vector3(0f, 0.1f, 0.5f));
+            Cam(new Vector3(0f, 4.6f, -6.5f), new Vector3(0f, 0.2f, 0.6f));
+            var mine = GraphPlaceholder(PrimitiveType.Cube, new Vector3(0f, 0.1f, 0.6f), new Vector3(6f, 0.2f, 5f), null, null);
+            Sign("Twój graf – platforma", new Vector3(0f, 0.6f, -2.3f), 0.16f);
+            var driver = mine.AddComponent<GraphPropertyDriver>();
+            driver.reference = "_Jasnosc";
+            driver.value = 1.5f;
+
+            var ball = Ball("Kula_sterujaca", new Vector3(0.8f, 0.6f, 0.4f), 0.6f,
+                ShaderMat("M24_Kula", "01_Kolor", m => { m.SetColor("_BaseColor", new Color(1f, 0.8f, 0.25f)); m.SetFloat("_Intensity", 1.5f); }));
+            NoCollider(ball);
+            ball.AddComponent<GlobalInteractor>().radius = 1.8f;
+            Hint(ball, "Kula sterująca – Shader.SetGlobalVector", "Przesuń kulę (W) – graf z właściwością globalną reaguje bez trybu Play.");
+            var o = ball.AddComponent<Orbiter>();
+            o.center = new Vector3(0f, 0.6f, 0.6f);
+            o.radius = 1.6f;
+            o.degreesPerSecond = 45f;
+            GraphTitle("<b>Krok 24</b>: skrypt steruje grafem", new Vector3(0f, 2.6f, 3.6f));
         }
     }
 }

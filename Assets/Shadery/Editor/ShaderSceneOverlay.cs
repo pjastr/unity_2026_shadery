@@ -87,6 +87,15 @@ namespace Shadery.EditorTools
                       + 2f * 24f + 8f;
             if (showHint && hint.Length > 0)
                 h += s_HintStyle.CalcHeight(new GUIContent(hint), inner) + 6f;
+            string graphStatus = null;
+            if (l.graph != null)
+            {
+                var results = ShaderGraphTools.Evaluate(l.graph);
+                int ok = 0;
+                foreach (var r in results) if (r.ok) ok++;
+                graphStatus = $"Sprawdzenie grafu {l.graph.fileName}: <b>{ok}/{results.Count}</b>" + (ok == results.Count ? " ✔" : "  (szczegóły: Przewodnik)");
+                h += s_Text.CalcHeight(new GUIContent(graphStatus), inner) + 4f;
+            }
 
             var rect = new Rect(10f, viewH - h - 10f, Width, h);
             GUI.Box(rect, GUIContent.none, s_Back);
@@ -116,16 +125,36 @@ namespace Shadery.EditorTools
                 if (nar != ar) ShaderTools.AlwaysRefresh = nar;
             }
 
-            using (new GUILayout.HorizontalScope())
+            if (l.graph == null)
             {
-                if (GUILayout.Button("Otwórz shader", GUILayout.Height(22)))
-                    ShaderTools.OpenShader(l.shaders[0]);
-                if (GUILayout.Button("Zaznacz materiał", GUILayout.Height(22)))
-                    ShaderTools.SelectNextLessonObject(comp);
-                if (GUILayout.Button("Przewodnik…", GUILayout.Height(22)))
-                    ShaderGuideWindow.ShowFor(li);
+                using (new GUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("Otwórz shader", GUILayout.Height(22)))
+                        ShaderTools.OpenShader(l.shaders[0]);
+                    if (GUILayout.Button("Zaznacz materiał", GUILayout.Height(22)))
+                        ShaderTools.SelectNextLessonObject(comp);
+                    if (GUILayout.Button("Przewodnik…", GUILayout.Height(22)))
+                        ShaderGuideWindow.ShowFor(li);
+                }
+            }
+            else
+            {
+                var task = l.graph;
+                using (new GUILayout.HorizontalScope())
+                {
+                    if (GUILayout.Button("1. Utwórz graf", GUILayout.Height(22)))
+                        EditorApplication.delayCall += () => ShaderGraphTools.CreateGraph(task);
+                    if (GUILayout.Button("2. Otwórz", GUILayout.Height(22)))
+                        ShaderGraphTools.OpenGraph(task);
+                    if (GUILayout.Button("3. Przypisz", GUILayout.Height(22)))
+                        EditorApplication.delayCall += () => ShaderGraphTools.AssignGraph(task);
+                    if (GUILayout.Button("Przewodnik…", GUILayout.Height(22)))
+                        ShaderGuideWindow.ShowFor(li);
+                }
             }
 
+            if (graphStatus != null)
+                GUILayout.Label(graphStatus, s_Text);
             if (showHint && hint.Length > 0)
                 GUILayout.Label(hint, s_HintStyle);
 

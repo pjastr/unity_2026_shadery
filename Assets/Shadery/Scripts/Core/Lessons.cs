@@ -11,6 +11,7 @@ namespace Shadery
         public string[] steps;    // co zrobić w edytorze – krok po kroku
         public string[] hints;    // podpowiedzi odsłaniane po kolei
         public string exercise;   // zadanie do samodzielnego wykonania
+        public GraphTask graph;   // lekcje Shader Graph: graf do zbudowania i automatyczne sprawdzenie
     }
 
     /// <summary>
@@ -619,39 +620,412 @@ namespace Shadery
                 exercise = "Obsłuż kilka kul: Shader.SetGlobalVectorArray i pętla w shaderze po wszystkich pozycjach.",
             },
 
-            // ------------------------------------------------------------------ 17
+            // ------------------------------------------------------------------ 17 (Shader Graph 1)
             new Lesson
             {
                 scene = "17_Shader_Graph_cwiczenie",
-                title = "Krok 17 – Shader Graph: te same efekty bez pisania kodu",
+                title = "Krok 17 – Shader Graph: interfejs i pierwszy graf (Unlit, kolor)",
                 summary =
-                    "Shader Graph (część URP – bez dodatkowych pakietów):\n" +
-                    "• węzły zamiast funkcji: Fresnel Effect, Sample Texture 2D, Time, Step, Lerp,\n" +
-                    "• Master Stack: Vertex (Position, Normal), Fragment (Base Color, Emission, Alpha),\n" +
-                    "• właściwości z panelu Blackboard trafiają do materiału,\n" +
-                    "• węzeł Custom Function – własny kod HLSL w grafie.\n" +
-                    "Zadanie: odtwórz rozpuszczanie (krok 9) i Fresnela (krok 6) – instrukcja w Przewodniku.",
-                shaders = new[] { "09_Rozpuszczanie", "06_Fresnel_Rim" },
+                    "Shader Graph – shader budowany z węzłów (część URP, bez dodatkowych pakietów).\n" +
+                    "• <b>Blackboard</b> (lewo) – właściwości materiału (jak Properties w kodzie),\n" +
+                    "• <b>Graph Inspector</b> (prawo) – ustawienia grafu i wybranej właściwości,\n" +
+                    "• <b>Master Stack</b> – wyjścia: Vertex (pozycja) i Fragment (kolor, alfa…),\n" +
+                    "• węzły łączy się przeciągając od portu do portu; podgląd na każdym węźle.\n" +
+                    "Zadanie: graf z kroku 1 – Kolor × Jasność → Base Color.\n" +
+                    "Przewodnik (menu Shadery) tworzy graf, przypisuje go i sprawdza.",
+                shaders = new[] { "01_Kolor" },
                 code =
-                    "Sample Texture 2D (Szum).R ──► Step (Edge = Postep) ──► Alpha  [Alpha Clipping]\n" +
-                    "Szum − Postep ──► Smoothstep(0, 0.05) ──► One Minus ──► × KolorKrawedzi ──► Emission\n" +
-                    "Fresnel Effect (Power) ──► × KolorPoswiaty ──► Add ──► Emission",
+                    "Blackboard:  Kolor (Color)          Reference: _Kolor\n" +
+                    "             Jasnosc (Float, Slider 0–3)   Reference: _Jasnosc\n\n" +
+                    "Kolor ──┐\n" +
+                    "        ├─► Multiply ──► Fragment › Base Color\n" +
+                    "Jasnosc ┘\n\n" +
+                    "// to samo w HLSL (shader 01):  return half4(_BaseColor.rgb * _Intensity, 1);",
                 steps = new[]
                 {
-                    "Project › Create › Shader Graph › URP › Lit Shader Graph; nazwij „SG_Rozpuszczanie” i otwórz dwuklikiem.",
-                    "W Blackboard (+) dodaj: Postep (Float, Slider 0–1), KolorKrawedzi (Color, HDR), Szum (Texture2D – przypisz Textures/Szum).",
-                    "Sample Texture 2D (Szum) › R → Step (Edge = Postep) → Fragment › Alpha; w Graph Inspector zaznacz Alpha Clipping.",
-                    "Krawędź: R − Postep → Smoothstep (0, 0.05) → One Minus → Multiply × KolorKrawedzi → Emission.",
-                    "Dodaj Fresnel Effect (Power 3) → Multiply × kolor → Add do Emission.",
-                    "Save Asset; Create › Material z grafu i przeciągnij go na obiekt „Twoj_material_tutaj”. Porównaj z obiektami obok (shadery 09 i 06).",
+                    "Kliknij „1. Utwórz graf” – w folderze Assets/Shadery/Moje powstanie nowy Unlit Shader Graph. Nazwij go SG_17_Kolor i zatwierdź Enter (ręcznie: Project › Create › Shader Graph › URP › Unlit Shader Graph).",
+                    "Kliknij „2. Otwórz graf” (albo dwuklik na pliku). Znajdź: Blackboard (lewo), Graph Inspector (prawo), Main Preview i Master Stack (Vertex / Fragment).",
+                    "W Blackboard kliknij „+” › Color i nazwij właściwość Kolor. W Graph Inspector › Node Settings sprawdź Reference = _Kolor i ustaw Default (np. pomarańczowy).",
+                    "„+” › Float, nazwa Jasnosc; w Node Settings: Mode = Slider, Min 0, Max 3, Default 1.",
+                    "Przeciągnij Kolor i Jasnosc z Blackboard na obszar grafu. Spacja (albo prawy przycisk › Create Node) › wpisz Multiply › Enter.",
+                    "Połącz: Kolor → A, Jasnosc → B, wyjście Multiply → Fragment › Base Color. Podgląd węzła Multiply pokazuje wynik.",
+                    "Kliknij Save Asset (lewy górny róg okna grafu). W Unity kliknij „3. Przypisz graf do obiektu” i zmieniaj Kolor oraz Jasnosc w Inspektorze materiału.",
+                    "Kliknij „4. Sprawdź” – wszystkie punkty powinny mieć ✔. Porównaj z kulą obok (ten sam efekt w HLSL, shader 01).",
                 },
                 hints = new[]
                 {
-                    "Podgląd na każdym węźle to odpowiednik „debugowania kolorem” z kroku 3.",
-                    "Graph Inspector › Graph Settings: Surface Type, Alpha Clipping, Render Face – odpowiedniki stanów z kroku 8.",
-                    "Prawy przycisk na pliku grafu › Show Generated Code – wygenerowany HLSL; porównaj z własnymi shaderami.",
+                    "Spacja nad pustym miejscem grafu otwiera wyszukiwarkę węzłów; przeciągnięcie z portu w puste miejsce też ją otwiera i od razu łączy węzeł.",
+                    "Reference (np. _Jasnosc) to nazwa, której używa skrypt: material.SetFloat(\"_Jasnosc\", 2) – inna niż wyświetlana nazwa właściwości.",
+                    "Zmiany w grafie są widoczne w scenie dopiero po Save Asset (gwiazdka * w tytule okna = niezapisane).",
+                    "Prawy przycisk na Main Preview › zmiana bryły podglądu (kula, sześcian, własna siatka).",
                 },
-                exercise = "Dodaj w grafie falowanie wierzchołków (Position + Normal · sin(Time)) – odpowiednik kroku 7.",
+                exercise = "Dodaj pulsowanie: Time › Sine Time → Remap (In −1…1, Out 0.5…1) → Multiply z Jasnoscią.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_17_Kolor",
+                    lit = false,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Kolor", "Color", "Właściwość Kolor (Color, Reference _Kolor)", "Blackboard › + › Color, nazwa Kolor; Reference musi być _Kolor."),
+                        GraphCheck.Prop("_Jasnosc", "Float", "Właściwość Jasnosc (Float, Reference _Jasnosc)", "Blackboard › + › Float, nazwa Jasnosc."),
+                        GraphCheck.Manual("Kolor × Jasnosc podłączone do Base Color", "Multiply: A = Kolor, B = Jasnosc, wyjście → Fragment › Base Color."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 18 (Shader Graph 2)
+            new Lesson
+            {
+                scene = "18_SG_Tekstura_UV_czas",
+                title = "Krok 18 – Shader Graph: tekstura, UV i czas",
+                summary =
+                    "Tekstura w grafie i jej współrzędne:\n" +
+                    "• <b>Sample Texture 2D</b> – odczyt tekstury (odpowiednik SAMPLE_TEXTURE2D),\n" +
+                    "• <b>Tiling And Offset</b> – skala i przesunięcie UV (odpowiednik TRANSFORM_TEX),\n" +
+                    "• <b>Time</b> × prędkość → Offset – tekstura przesuwa się w czasie,\n" +
+                    "• węzeł <b>UV</b> z podglądem – współrzędne jako kolor (jak krok 3).\n" +
+                    "Zadanie: przesuwana taśma z kroku 2.",
+                shaders = new[] { "02_Tekstura_UV" },
+                code =
+                    "Blackboard:  Tekstura (Texture2D) _Tekstura,  Kafelki (Vector2) _Kafelki,  Predkosc (Vector2) _Predkosc\n\n" +
+                    "Time.Time ──► Multiply ◄── Predkosc\n" +
+                    "                 │\n" +
+                    "Kafelki ──► Tiling And Offset (Tiling, Offset) ──► Sample Texture 2D (UV)\n" +
+                    "Tekstura ─────────────────────────────────────────► Sample Texture 2D (Texture)\n" +
+                    "Sample Texture 2D.RGBA ──► Base Color",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Unlit), nazwa SG_18_Tekstura; „2. Otwórz graf”.",
+                    "Blackboard: + Texture2D „Tekstura” (Default: Textures/UV_siatka), + Vector2 „Kafelki” (Default 3, 1), + Vector2 „Predkosc” (Default 0.5, 0).",
+                    "Dodaj węzły Sample Texture 2D, Tiling And Offset, Time i Multiply.",
+                    "Połącz: Tekstura → Sample Texture 2D › Texture; Kafelki → Tiling And Offset › Tiling; Time › Time × Predkosc → Tiling And Offset › Offset; Tiling And Offset › Out → Sample Texture 2D › UV.",
+                    "Sample Texture 2D › RGBA → Fragment › Base Color. Save Asset.",
+                    "„3. Przypisz graf do obiektu” (taśma na podłodze) – tekstura przewija się w oknie Scene po włączeniu Always Refresh.",
+                    "Dla porównania podłącz na chwilę węzeł UV bezpośrednio do Base Color – czerwony = U, zielony = V.",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Kanały wyjścia Sample Texture 2D: RGBA (kolor z alfą) oraz osobno R, G, B, A – przydatne jako maski.",
+                    "Node Settings tekstury: Mode (White / Black / Grey / Normal Map) – co pokazać, gdy w materiale nie ma tekstury.",
+                    "Time ma wyjścia Time, Sine Time, Cosine Time, Delta Time, Smooth Delta – jak _Time, _SinTime w HLSL.",
+                },
+                exercise = "Dodaj drugą warstwę tej samej tekstury z inną prędkością i połącz obie węzłem Multiply.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_18_Tekstura",
+                    lit = false,
+                    placeholder = "Twoj_graf_tutaj",
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Tekstura", "Texture", "Właściwość Tekstura (Texture2D)", "Blackboard › + › Texture2D, nazwa Tekstura."),
+                        GraphCheck.Prop("_Kafelki", "Vector", "Właściwość Kafelki (Vector2)", "Blackboard › + › Vector2, nazwa Kafelki."),
+                        GraphCheck.Prop("_Predkosc", "Vector", "Właściwość Predkosc (Vector2)", "Blackboard › + › Vector2, nazwa Predkosc."),
+                        GraphCheck.Manual("Tekstura przesuwa się w czasie", "Time × Predkosc → Tiling And Offset › Offset; włącz Always Refresh."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 19 (Shader Graph 3)
+            new Lesson
+            {
+                scene = "19_SG_Lit_i_Fresnel",
+                title = "Krok 19 – Shader Graph: Lit (PBR) i efekt Fresnela",
+                summary =
+                    "<b>Lit Shader Graph</b> – oświetlenie PBR URP liczy się samo (cienie, światła, mgła):\n" +
+                    "• Fragment: Base Color, Metallic, Smoothness, Normal, Emission, Occlusion,\n" +
+                    "• <b>Fresnel Effect</b> – gotowy węzeł (1 − N·V)^Power,\n" +
+                    "• kolor <b>HDR</b> w Emission – świecenie (z Bloom jeszcze mocniejsze).\n" +
+                    "Porównaj z krokiem 6: tam oświetlenie trzeba było napisać samemu.",
+                shaders = new[] { "06_Fresnel_Rim" },
+                code =
+                    "KolorBazowy ─────────────────────────────► Base Color\n" +
+                    "Gladkosc ────────────────────────────────► Smoothness\n" +
+                    "Fresnel Effect (Power = Moc) ──► Multiply ◄── KolorPoswiaty (HDR)\n" +
+                    "                                     └──────► Emission",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” – tym razem Lit Shader Graph, nazwa SG_19_Fresnel; „2. Otwórz graf”.",
+                    "Blackboard: KolorBazowy (Color), KolorPoswiaty (Color, Mode = HDR, Intensity ok. 2), Moc (Float, Slider 0.5–8, Default 3), Gladkosc (Float, Slider 0–1).",
+                    "KolorBazowy → Base Color, Gladkosc → Smoothness.",
+                    "Dodaj Fresnel Effect; Moc → Power. Fresnel Effect × KolorPoswiaty (Multiply) → Emission.",
+                    "Save Asset, „3. Przypisz graf do obiektu”. Obracaj Directional Light – oświetlenie PBR działa bez żadnego kodu.",
+                    "Zmieniaj Moc i porównaj z kulą obok (shader 06 – Fresnel w HLSL).",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Fresnel Effect ma wejścia Normal i View Dir – domyślnie normalna i kierunek kamery w przestrzeni świata.",
+                    "W Master Stack można dodać brakujące bloki: prawy przycisk na stosie › Add Block Node (np. Specular Color, Alpha).",
+                    "Graph Settings › Workflow Mode: Metallic albo Specular – jak w materiale URP Lit.",
+                },
+                exercise = "Ogranicz poświatę do strony oświetlonej: Dot Product (Normal Vector, Main Light Direction) → Saturate → Multiply z Fresnelem.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_19_Fresnel",
+                    lit = true,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_KolorBazowy", "Color", "Właściwość KolorBazowy (Color)", "Blackboard › + › Color, nazwa KolorBazowy."),
+                        GraphCheck.Prop("_KolorPoswiaty", "Color", "Właściwość KolorPoswiaty (Color)", "Blackboard › + › Color, nazwa KolorPoswiaty."),
+                        GraphCheck.Hdr("_KolorPoswiaty", "KolorPoswiaty w trybie HDR"),
+                        GraphCheck.Prop("_Moc", "Float", "Właściwość Moc (Float)", "Blackboard › + › Float, nazwa Moc."),
+                        GraphCheck.Manual("Fresnel × KolorPoswiaty → Emission", "Fresnel Effect (Power = Moc) → Multiply z KolorPoswiaty → Fragment › Emission."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 20 (Shader Graph 4)
+            new Lesson
+            {
+                scene = "20_SG_Animacja_wierzcholkow",
+                title = "Krok 20 – Shader Graph: animacja wierzchołków (Vertex › Position)",
+                summary =
+                    "Wyjście <b>Vertex › Position</b> przesuwa wierzchołki (jak vertex shader z kroku 7):\n" +
+                    "• <b>Position</b> (Object) → Split › Y – wysokość punktu na obiekcie,\n" +
+                    "• sin(Y · Czestotliwosc + Time · Predkosc) · Amplituda,\n" +
+                    "• przesunięcie wzdłuż <b>Normal Vector</b> (Object) i dodanie do pozycji.\n" +
+                    "Shader Graph sam stosuje przesunięcie w przebiegach cienia i głębi\n" +
+                    "– w HLSL trzeba było o to zadbać ręcznie.",
+                shaders = new[] { "07_Fala_wierzcholki" },
+                code =
+                    "Position(Object) ─► Split.G ─► Multiply(Czestotliwosc) ─► Add ◄─ Time × Predkosc\n" +
+                    "                                                       └─► Sine ─► Multiply(Amplituda)\n" +
+                    "Normal Vector(Object) ─► Multiply ◄── (fala)\n" +
+                    "Position(Object) ─► Add ◄── (przesunięcie) ─► Vertex › Position",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Lit), nazwa SG_20_Fala; „2. Otwórz graf”.",
+                    "Blackboard: Amplituda (Float, Slider 0–0.5, Default 0.15), Czestotliwosc (Float, Default 6), Predkosc (Float, Default 3).",
+                    "Węzeł Position (Space = Object) → Split; Split › G × Czestotliwosc.",
+                    "Time › Time × Predkosc; dodaj (Add) do poprzedniego wyniku → Sine → × Amplituda.",
+                    "Normal Vector (Space = Object) × wynik fali → Add z Position (Object) → Vertex › Position. Save Asset.",
+                    "„3. Przypisz graf do obiektu” (kula), włącz Always Refresh – kula pulsuje falami; cień też.",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Vertex › Position oczekuje pozycji w przestrzeni obiektu – dlatego Position i Normal Vector ustawiamy na Object.",
+                    "Obliczenia podłączone do bloków Vertex wykonują się raz na wierzchołek – kula potrzebuje dość wierzchołków.",
+                    "Normalne się nie zmieniają (oświetlenie jak dla kuli) – nowe normalne można liczyć i podłączyć do Vertex › Normal.",
+                },
+                exercise = "Zrób flagę: na płaszczyźnie (Quad) przesuwaj Z o sin(X + czas), mnożąc przez UV.x, żeby brzeg przy maszcie stał w miejscu.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_20_Fala",
+                    lit = true,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Amplituda", "Float", "Właściwość Amplituda (Float)", "Blackboard › + › Float, nazwa Amplituda."),
+                        GraphCheck.Prop("_Czestotliwosc", "Float", "Właściwość Czestotliwosc (Float)", "Blackboard › + › Float, nazwa Czestotliwosc."),
+                        GraphCheck.Prop("_Predkosc", "Float", "Właściwość Predkosc (Float)", "Blackboard › + › Float, nazwa Predkosc."),
+                        GraphCheck.Manual("Kula faluje (Always Refresh) i cień faluje razem z nią", "Wynik → Vertex › Position (nie Fragment!)."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 21 (Shader Graph 5)
+            new Lesson
+            {
+                scene = "21_SG_Rozpuszczanie",
+                title = "Krok 21 – Shader Graph: rozpuszczanie (Alpha Clipping)",
+                summary =
+                    "Rozpuszczanie z kroku 9 w grafie:\n" +
+                    "• Graph Settings › <b>Alpha Clipping</b> – pojawia się blok Alpha Clip Threshold,\n" +
+                    "• Alpha = szum, Alpha Clip Threshold = Postep – piksel znika, gdy szum < postęp,\n" +
+                    "• krawędź: (szum − postęp) → Smoothstep → One Minus → × kolor HDR → Emission,\n" +
+                    "• Render Face = Both – widać wnętrze przez dziury.\n" +
+                    "Cień ma dziury automatycznie.",
+                shaders = new[] { "09_Rozpuszczanie" },
+                code =
+                    "Sample Texture 2D(Szum).R ─────────────► Alpha\n" +
+                    "Postep ────────────────────────────────► Alpha Clip Threshold\n" +
+                    "R − Postep ─► Smoothstep(0, 0.05) ─► One Minus ─► Multiply(KolorKrawedzi) ─► Emission",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Lit), nazwa SG_21_Rozpuszczanie; „2. Otwórz graf”.",
+                    "Graph Inspector › Graph Settings: zaznacz Alpha Clipping, Render Face = Both.",
+                    "Blackboard: Szum (Texture2D, Default: Textures/Szum), Postep (Float, Slider 0–1, Default 0.4), KolorKrawedzi (Color, Mode = HDR).",
+                    "Sample Texture 2D (Szum) › R → Alpha; Postep → Alpha Clip Threshold.",
+                    "Subtract (R − Postep) → Smoothstep (Edge1 = 0, Edge2 = 0.05) → One Minus → Multiply × KolorKrawedzi → Emission.",
+                    "Save Asset, „3. Przypisz graf do obiektu” i przesuwaj Postep w Inspektorze materiału.",
+                    "„4. Sprawdź”. Porównaj z kulą obok (shader 09).",
+                },
+                hints = new[]
+                {
+                    "Bez zaznaczonego Alpha Clipping blok Alpha Clip Threshold nie istnieje (lub nie działa).",
+                    "Zamiast tekstury można użyć węzła Simple Noise albo Gradient Noise (UV, Scale) – szum liczony w shaderze.",
+                    "Krawędź świeci mocniej, gdy KolorKrawedzi ma Intensity > 1 (HDR).",
+                },
+                exercise = "Rozpuszczanie od dołu: zamiast szumu użyj Position (World) › Split › G → Remap do 0…1 (wysokość obiektu) zsumowanej ze słabym szumem.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_21_Rozpuszczanie",
+                    lit = true,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Szum", "Texture", "Właściwość Szum (Texture2D)", "Blackboard › + › Texture2D, nazwa Szum."),
+                        GraphCheck.Prop("_Postep", "Float", "Właściwość Postep (Float)", "Blackboard › + › Float, nazwa Postep."),
+                        GraphCheck.Hdr("_KolorKrawedzi", "KolorKrawedzi (Color, HDR)"),
+                        GraphCheck.Manual("Przesuwanie Postep rozpuszcza obiekt", "Graph Settings › Alpha Clipping; Alpha = szum, Alpha Clip Threshold = Postep."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 22 (Shader Graph 6)
+            new Lesson
+            {
+                scene = "22_SG_Przezroczystosc_i_glebia",
+                title = "Krok 22 – Shader Graph: przezroczystość i głębia sceny (pole siłowe)",
+                summary =
+                    "Przezroczysty graf z kroku 15a:\n" +
+                    "• Graph Settings: Surface Type = <b>Transparent</b>, Blending Mode = Additive,\n" +
+                    "• <b>Scene Depth</b> (Eye) – odległość sceny za pikselem, <b>Screen Position</b> (Raw).A – odległość piksela,\n" +
+                    "• różnica bliska 0 = przecięcie z inną powierzchnią → świecenie,\n" +
+                    "• + Fresnel Effect, wynik → Alpha.\n" +
+                    "Wymaga Depth Texture w URP Asset (w projekcie włączone).",
+                shaders = new[] { "15a_Pole_silowe" },
+                code =
+                    "Scene Depth(Eye) − Screen Position(Raw).A ─► Divide(Szerokosc) ─► Saturate ─► One Minus\n" +
+                    "                                                            └─► Add ◄─ Fresnel Effect\n" +
+                    "                                                                 └─► Saturate ─► Alpha\n" +
+                    "Kolor (HDR) ─► Base Color",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Unlit), nazwa SG_22_Pole; „2. Otwórz graf”.",
+                    "Graph Settings: Surface Type = Transparent, Blending Mode = Additive, Render Face = Both, Depth Write = Disabled (lub Auto).",
+                    "Blackboard: Kolor (Color, HDR), Szerokosc (Float, Default 0.4).",
+                    "Scene Depth (Sampling Mode = Eye); Screen Position (Mode = Raw) → Split › A; Subtract (Scene Depth − A).",
+                    "Divide przez Szerokosc → Saturate → One Minus = przecięcie. Fresnel Effect (Power 3) + przecięcie → Saturate → Alpha.",
+                    "Kolor → Base Color. Save Asset, „3. Przypisz graf do obiektu” – przesuń kulę tak, by przecinała podłogę i sześcian.",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Screen Position w trybie Raw ma w kanale W odległość piksela od kamery (dla kamery perspektywicznej) – tę samą jednostkę co Scene Depth (Eye).",
+                    "Węzeł Scene Color (z Opaque Texture) pozwala zrobić szkło lub żar jak w kroku 15b.",
+                    "W trybie Additive kolor tylko rozjaśnia – na jasnym tle efekt jest słabiej widoczny.",
+                },
+                exercise = "Dodaj przesuwające się pasy: UV › Split › G × 20 + Time → Sine → Remap (0…0.3) → Add do Alpha.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_22_Pole",
+                    lit = false,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Transparent(),
+                        GraphCheck.Hdr("_Kolor", "Kolor (Color, HDR)"),
+                        GraphCheck.Prop("_Szerokosc", "Float", "Właściwość Szerokosc (Float)", "Blackboard › + › Float, nazwa Szerokosc."),
+                        GraphCheck.Manual("Linia przecięcia z podłogą świeci", "Scene Depth (Eye) − Screen Position (Raw).A; sprawdź, czy kula przecina podłogę."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 23 (Shader Graph 7)
+            new Lesson
+            {
+                scene = "23_SG_Custom_Function_i_Keywords",
+                title = "Krok 23 – Shader Graph: Custom Function, słowo kluczowe i Sub Graph",
+                summary =
+                    "Rozszerzanie grafów:\n" +
+                    "• <b>Custom Function</b> – własny kod HLSL w węźle (plik Include/ShaderyGraphFunctions.hlsl,\n" +
+                    "  funkcja ShaderyFbm_float – przyrostek _float/_half = precyzja),\n" +
+                    "• <b>Boolean Keyword</b> w Blackboard – dwa warianty grafu (jak [Toggle] z kroku 13),\n" +
+                    "• <b>Sub Graph</b> – zaznaczone węzły › Convert To › Sub-graph – własny węzeł wielokrotnego użytku.",
+                shaders = new[] { "11_Wzory_proceduralne", "13_Slowa_kluczowe" },
+                code =
+                    "// Include/ShaderyGraphFunctions.hlsl\n" +
+                    "void ShaderyFbm_float(float2 UV, float Scale, out float Out) { … }\n\n" +
+                    "UV ──► Custom Function (File, Name = ShaderyFbm, In: UV, Scale; Out: Out)\n" +
+                    "Out ──► Keyword UZYJ_KOLOROW: On ─► Lerp(KolorA, KolorB, Out)   Off ─► Out\n" +
+                    "     ──► Base Color",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Unlit), nazwa SG_23_Szum; „2. Otwórz graf”. Blackboard: Skala (Float, Default 6), KolorA, KolorB (Color).",
+                    "Dodaj węzeł Custom Function. Graph Inspector › Node Settings: Type = File, Source = Assets/Shadery/Shaders/Include/ShaderyGraphFunctions.hlsl, Name = ShaderyFbm.",
+                    "W Node Settings dodaj Inputs: UV (Vector 2), Scale (Float); Outputs: Out (Float). Podłącz węzeł UV i Skala.",
+                    "Blackboard › + › Keyword › Boolean, nazwa UZYJ_KOLOROW. Przeciągnij słowo na graf – węzeł ma wejścia On i Off.",
+                    "On: Lerp (A = KolorA, B = KolorB, T = Out); Off: Out (szarość). Wyjście węzła słowa → Base Color. Save Asset.",
+                    "„3. Przypisz graf do obiektu”; w Inspektorze materiału przełącz checkbox UZYJ_KOLOROW (dwa warianty).",
+                    "Zaznacz węzły Custom Function + Lerp, prawy przycisk › Convert To › Sub-graph, zapisz jako SG_23_Kolorowy_szum – nowy węzeł w wyszukiwarce.",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Nazwa funkcji w pliku musi mieć przyrostek precyzji: ShaderyFbm_float (i ewentualnie ShaderyFbm_half); w węźle wpisuje się nazwę bez przyrostka.",
+                    "Kolejność i typy Inputs/Outputs w węźle muszą odpowiadać parametrom funkcji (out = wyjście).",
+                    "Typ Custom Function = String pozwala wpisać krótki kod bezpośrednio w węźle, bez pliku.",
+                    "Keyword w Node Settings: Definition = Shader Feature (warianty tylko dla użytych materiałów) lub Multi Compile.",
+                },
+                exercise = "Użyj funkcji ShaderyStripes z tego samego pliku (UV, Count, Softness → Out) i połącz paski z szumem.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_23_Szum",
+                    lit = false,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Skala", "Float", "Właściwość Skala (Float)", "Blackboard › + › Float, nazwa Skala."),
+                        GraphCheck.Keyword("KOLOR", "Słowo kluczowe UZYJ_KOLOROW (Boolean Keyword)", "Blackboard › + › Keyword › Boolean, nazwa UZYJ_KOLOROW."),
+                        GraphCheck.Manual("Custom Function z pliku ShaderyGraphFunctions.hlsl działa (szum na obiekcie)", "Type = File, Name = ShaderyFbm (bez _float), Inputs UV, Scale; Output Out."),
+                        GraphCheck.Manual("Sub Graph utworzony", "Zaznacz węzły › prawy przycisk › Convert To › Sub-graph."),
+                    },
+                },
+            },
+
+            // ------------------------------------------------------------------ 24 (Shader Graph 8)
+            new Lesson
+            {
+                scene = "24_SG_Skrypt_steruje_grafem",
+                title = "Krok 24 – Shader Graph: skrypt steruje grafem (właściwość i zmienna globalna)",
+                summary =
+                    "Skrypt C# zmienia graf tak samo jak shader HLSL (krok 16):\n" +
+                    "• właściwość materiału po <b>Reference</b>: SetFloat(\"_Jasnosc\", …) – komponent Graph Property Driver,\n" +
+                    "• zmienna <b>globalna</b>: właściwość z Reference _Shadery_InteractorPos i Scope = Global\n" +
+                    "  – ustawia ją kula (GlobalInteractor, Shader.SetGlobalVector).\n" +
+                    "Platforma świeci wokół kuli – przesuń kulę w oknie Scene (bez trybu Play).",
+                shaders = new[] { "16_Interakcja_ze_skryptem" },
+                code =
+                    "InteractorPos (Vector4, Reference _Shadery_InteractorPos, Scope = Global)\n" +
+                    "Position(World) ─► Distance ◄── InteractorPos (xyz)\n" +
+                    "   └─► Divide(InteractorPos.w) ─► One Minus ─► Saturate ─► Multiply(KolorPoswiaty) ─► Emission\n\n" +
+                    "// C#:  block.SetFloat(\"_Jasnosc\", value);   Shader.SetGlobalVector(\"_Shadery_InteractorPos\", v);",
+                steps = new[]
+                {
+                    "„1. Utwórz graf” (Lit), nazwa SG_24_Interakcja; „2. Otwórz graf”.",
+                    "Blackboard: KolorBazowy (Color), KolorPoswiaty (Color, HDR), Jasnosc (Float, Default 1).",
+                    "+ Vector4 „InteractorPos”: w Node Settings ustaw Reference = _Shadery_InteractorPos i Scope = Global (właściwość znika z Inspektora materiału – ustawia ją skrypt).",
+                    "Position (Space = World) i InteractorPos → Split; Distance (Position, InteractorPos › xyz przez Vector 3) → Divide przez InteractorPos › W → One Minus → Saturate.",
+                    "Wynik × KolorPoswiaty × Jasnosc → Emission; KolorBazowy → Base Color. Save Asset.",
+                    "„3. Przypisz graf do obiektu” (platforma). Przesuwaj „Kula_sterujaca” – świecenie podąża za kulą.",
+                    "Zaznacz platformę: komponent Graph Property Driver – suwak Value zmienia _Jasnosc przez MaterialPropertyBlock.",
+                    "„4. Sprawdź”.",
+                },
+                hints = new[]
+                {
+                    "Scope = Global: graf czyta zmienną globalną zamiast wartości z materiału – tak samo jak zmienna poza CBUFFER w HLSL.",
+                    "Nazwa referencyjna w skrypcie i w grafie musi być identyczna (wielkość liter!).",
+                    "Animator i Timeline też mogą animować właściwości grafu (ścieżka Material._Jasnosc).",
+                },
+                exercise = "Zamiast świecenia odepchnij wierzchołki od kuli (Vertex › Position) – jak słupki w kroku 16.",
+                graph = new GraphTask
+                {
+                    fileName = "SG_24_Interakcja",
+                    lit = true,
+                    checks = new[]
+                    {
+                        GraphCheck.Assigned(),
+                        GraphCheck.Prop("_Jasnosc", "Float", "Właściwość Jasnosc (Float) – steruje nią skrypt", "Blackboard › + › Float, nazwa Jasnosc."),
+                        GraphCheck.Hdr("_KolorPoswiaty", "KolorPoswiaty (Color, HDR)"),
+                        GraphCheck.Manual("Świecenie podąża za kulą (zmienna globalna)", "InteractorPos: Reference _Shadery_InteractorPos, Scope = Global."),
+                    },
+                },
             },
         };
     }
